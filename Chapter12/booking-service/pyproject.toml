@@ -1,0 +1,40 @@
+[build-system]
+requires = ["uv_build>=0.11.0,<0.12.0"]
+build-backend = "uv_build"
+
+[project]
+name = "booking-service"
+version = "0.1.0"
+description = "Chapter 12: Optimizing for High Traffic: Performance, Profiling, and Production"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi[opentelemetry]>=0.165.0",
+    "httpx2>=2.16.2",
+    "loguru>=0.7.3",
+    "pydantic-settings>=2.16.3",
+    "pyinstrument>=5.1.4",
+    "uvicorn>=0.55.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4.1",
+    "pytest-asyncio>=1.4.0",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+markers = [
+    "integration: runs the command line in a subprocess",
+]
+
+[tool.ruff]
+extend = "../../pyproject.toml"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+extend-select = ["COM812"]
+
+[tool.ruff.lint.isort]
+known-first-party = []
