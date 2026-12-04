@@ -22,7 +22,7 @@ from .config import Settings
 from .data import FROZEN, Tables
 from .exploration import slot_demand, weekly_activity
 from .features import latest_day, parent_features
-from .model import ChurnModel
+from .model import DemandModel
 from .quality import QualityReport, check_drift
 
 
@@ -44,11 +44,11 @@ class SlotDemand(BaseModel):
     night: int
 
 
-class ChurnRisk(BaseModel):
-    """The estimated probability that a parent churns."""
+class DemandScore(BaseModel):
+    """The estimated probability that a family is demanding."""
 
     parent_id: int
-    risk: float
+    score: float
 
 
 class Portal(BaseModel):
@@ -57,7 +57,7 @@ class Portal(BaseModel):
     model_config = FROZEN
     weekly: pl.DataFrame
     slots: pl.DataFrame
-    risk: pl.DataFrame
+    scores: pl.DataFrame
     quality: list[QualityReport]
 
 
@@ -72,8 +72,8 @@ def build_portal(settings: Settings) -> Portal:
         Portal:
             The precomputed answers.
     """
-    tables = Tables.load(settings.data.folder)
-    model = ChurnModel.load(settings.model.path)
+    tables = Tables.from_csv(settings.data.folder)
+    model = DemandModel.load(settings.model.path)
     features = parent_features(tables, latest_day(tables))
     drift = check_drift(
         model.reference,
@@ -84,7 +84,10 @@ def build_portal(settings: Settings) -> Portal:
     return Portal(
         weekly=weekly_activity(tables.reservations),
         slots=slot_demand(tables.reservations),
-        risk=model.risk(features).sort("risk", descending=True),
+        scores=model.score(features).sort(
+            "score",
+            descending=True,
+        ),
         quality=[drift],
     )
 
@@ -131,23 +134,24 @@ def read_weekly_chart(portal: PortalDep) -> Response:
     )
 
 
-@router.get("/parents/at-risk")
-def read_at_risk(
+@router.get("/parents/demanding")
+def read_demanding(
     portal: PortalDep,
     limit: ty.Annotated[int, Query(ge=1, le=100)] = 10,
-) -> list[ChurnRisk]:
-    """Return the active parents most likely to churn."""
-    rows = portal.risk.head(limit).to_dicts()
-    return [ChurnRisk.model_validate(row) for row in rows]
+) -> list[DemandScore]:
+    """Return the active families most likely to be demanding."""
+    rows = portal.scores.head(limit).to_dicts()
+    return [DemandScore.model_validate(row) for row in rows]
 
 
-@router.get("/parents/{parent_id}/risk")
-def read_risk(parent_id: int, portal: PortalDep) -> ChurnRisk:
-    """Return the churn risk of one active parent."""
-    found = portal.risk.filter(pl.col("parent_id") == parent_id)
+@router.get("/parents/{parent_id}/score")
+def read_score(parent_id: int, portal: PortalDep) -> DemandScore:
+    """Return the demand score of one active parent."""
+    parent = pl.col("parent_id") == parent_id
+    found = portal.scores.filter(parent)
     if found.is_empty():
         raise HTTPException(404, "Parent is not active")
-    return ChurnRisk.model_validate(found.row(0, named=True))
+    return DemandScore.model_validate(found.row(0, named=True))
 
 
 @router.get("/quality")

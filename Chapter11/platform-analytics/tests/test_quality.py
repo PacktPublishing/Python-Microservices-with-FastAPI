@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from platform_analytics.config import QualitySettings
 from platform_analytics.data import Reservation, Tables
-from platform_analytics.model import ChurnModel
+from platform_analytics.model import DemandModel
 from platform_analytics.quality import check_drift, psi
 
 
@@ -91,12 +91,12 @@ def test_unknown_values_are_refused_when_read(
     value: str,
 ) -> None:
     """A CSV value outside a `Literal` cannot even be read."""
-    tables.save(tmp_path)
+    tables.to_csv(tmp_path)
     path = tmp_path / "reservations.csv"
     raw = pl.read_csv(path).with_columns(first_row(column, value))
     raw.write_csv(path)
     with pytest.raises(pl.exceptions.PolarsError, match=value):
-        Tables.load(tmp_path)
+        Tables.from_csv(tmp_path)
 
 
 def test_psi_of_identical_samples_is_zero(
@@ -110,7 +110,7 @@ def test_psi_of_identical_samples_is_zero(
 
 
 def test_unchanged_features_do_not_drift(
-    model: ChurnModel,
+    model: DemandModel,
     quality: QualitySettings,
 ) -> None:
     """The training data compared with itself reports no drift."""
@@ -123,7 +123,7 @@ def test_unchanged_features_do_not_drift(
 
 
 def test_shifted_feature_drifts(
-    model: ChurnModel,
+    model: DemandModel,
     quality: QualitySettings,
     shift: float,
 ) -> None:

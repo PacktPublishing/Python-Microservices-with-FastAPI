@@ -6,12 +6,12 @@ from platform_analytics.api import Portal
 from platform_analytics.dashboard import show
 
 
-async def test_dashboard_lists_parents_at_risk(
+async def test_dashboard_lists_demanding_families(
     portal: Portal,
     limit: int,
     week_days: list[str],
 ) -> None:
-    """The page shows the slot table and the riskiest parents."""
+    """The page shows the slot table and the top demanding families."""
     async with user_simulation(
         lambda: show(portal, limit),
     ) as user:
@@ -20,15 +20,15 @@ async def test_dashboard_lists_parents_at_risk(
             kind=ui.table,
             marker="slots",
         ).elements
-        (risky,) = user.find(
+        (top,) = user.find(
             kind=ui.table,
-            marker="risk",
+            marker="scores",
         ).elements
         assert len(slots.rows) == len(week_days), (
             "the slot table should have one row per day"
         )
-        assert len(risky.rows) == limit, (
-            "the risk table should start with `at_risk` parents"
+        assert len(top.rows) == limit, (
+            "the score table should start with `demanding` parents"
         )
 
 
@@ -44,12 +44,12 @@ async def test_slider_changes_parents_shown(
         await user.open("/")
         (slider,) = user.find(ui.slider).elements
         slider.value = more
-        (risky,) = user.find(
+        (top,) = user.find(
             kind=ui.table,
-            marker="risk",
+            marker="scores",
         ).elements
-        assert len(risky.rows) == more, (
-            "the risk table should follow the slider"
+        assert len(top.rows) == more, (
+            "the score table should follow the slider"
         )
 
 

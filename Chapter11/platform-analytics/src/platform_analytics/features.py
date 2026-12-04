@@ -84,31 +84,60 @@ def parent_features(tables: Tables, as_of: date) -> pl.DataFrame:
     )
 
 
+def after(
+    as_of: date,
+    horizon: timedelta,
+    column: str,
+) -> pl.Expr:
+    """Select the rows dated in the horizon that follows `as_of`.
+
+    Args:
+        as_of (date):
+            The day the features describe.
+
+        horizon (timedelta):
+            How long after `as_of` the rows may be dated.
+
+        column (str):
+            The date column to compare.
+
+    Returns:
+        pl.Expr:
+            True for the rows dated after `as_of`, within the horizon.
+    """
+    until = as_of + horizon
+    return pl.col(column).is_between(as_of, until, "right")
+
+
 def training_set(
     tables: Tables,
     horizon_days: int,
 ) -> tuple[pl.DataFrame, pl.Series]:
-    """Build features before the horizon and churn labels after it.
+    """Build features before the horizon and labels after it.
 
     Args:
         tables (Tables):
             The platform's tables.
 
         horizon_days (int):
-            Days without a reservation that mean churn.
+            Days after `as_of` in which ratings and complaints count.
 
     Returns:
         tuple[pl.DataFrame, pl.Series]:
-            The features, and whether each parent churned.
+            The features, and whether each family was demanding.
     """
     horizon = timedelta(days=horizon_days)
     as_of = latest_day(tables) - horizon
     features = parent_features(tables, as_of)
-    starts_at = pl.col("starts_at")
-    future = tables.reservations.filter(
-        starts_at.is_between(as_of, as_of + horizon, "right"),
+    rated_low = pl.col("rating") <= 3
+    low = tables.reservations.filter(
+        after(as_of, horizon, "starts_at") & rated_low,
     )
-    churned = ~features["parent_id"].is_in(
-        future["parent_id"].implode(),
+    complained = tables.complaints.filter(
+        after(as_of, horizon, "opened_at"),
     )
-    return features, churned.alias("churned")
+    unhappy = pl.concat(
+        [low["parent_id"], complained["parent_id"]],
+    )
+    demanding = features["parent_id"].is_in(unhappy.implode())
+    return features, demanding.alias("demanding")

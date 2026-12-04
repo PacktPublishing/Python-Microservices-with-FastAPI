@@ -50,17 +50,21 @@ def test_labels_follow_the_horizon(
     labelled: tuple[pl.DataFrame, pl.Series],
     horizon: int,
 ) -> None:
-    """A parent is churned exactly when they do not book in the horizon."""
+    """A family is demanding when it rates low or complains later."""
     features, labels = labelled
     as_of = latest_day(tables) - timedelta(days=horizon)
-    booked = tables.reservations.filter(
-        pl.col("starts_at") > as_of,
+    low = tables.reservations.filter(
+        (pl.col("starts_at") > as_of) & (pl.col("rating") <= 3),
     )
-    expected = ~features["parent_id"].is_in(
-        booked["parent_id"].implode(),
+    complained = tables.complaints.filter(
+        pl.col("opened_at") > as_of,
     )
+    unhappy = pl.concat(
+        [low["parent_id"], complained["parent_id"]],
+    )
+    expected = features["parent_id"].is_in(unhappy.implode())
     assert labels.equals(expected, check_names=False), (
-        "labels should mark parents with no later reservation"
+        "labels should mark low ratings and complaints after as_of"
     )
 
 

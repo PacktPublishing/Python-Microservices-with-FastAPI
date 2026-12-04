@@ -21,16 +21,16 @@ class ModelQualityError(RuntimeError):
     """The trained model ranks parents too poorly to be served."""
 
 
-class ChurnModel(BaseModel):
-    """A fitted churn pipeline with its score and training data."""
+class DemandModel(BaseModel):
+    """A fitted pipeline that spots demanding families."""
 
     model_config = FROZEN
     pipeline: Pipeline
     auc: float
     reference: pl.DataFrame
 
-    def risk(self, features: pl.DataFrame) -> pl.DataFrame:
-        """Estimate the probability that each parent churns.
+    def score(self, features: pl.DataFrame) -> pl.DataFrame:
+        """Estimate the probability that each family is demanding.
 
         Args:
             features (pl.DataFrame):
@@ -38,13 +38,13 @@ class ChurnModel(BaseModel):
 
         Returns:
             pl.DataFrame:
-                Each parent's identifier and churn probability.
+                Each parent's identifier and probability.
         """
         probability = self.pipeline.predict_proba(
             features.select(FEATURES),
         )[:, 1]
         return features.select("parent_id").with_columns(
-            risk=pl.Series(probability),
+            score=pl.Series(probability),
         )
 
     def save(self, path: Path) -> None:
@@ -56,7 +56,7 @@ class ChurnModel(BaseModel):
         """
         path.parent.mkdir(parents=True, exist_ok=True)
         joblib.dump(self, path)
-        logger.info("Saved churn model to {}", path)
+        logger.info("Saved demand model to {}", path)
 
     @classmethod
     def load(cls, path: Path) -> ty.Self:
@@ -67,16 +67,16 @@ class ChurnModel(BaseModel):
                 File written by `save`.
 
         Returns:
-            ChurnModel:
+            DemandModel:
                 The model.
 
         Raises:
             TypeError:
-                If the file does not contain a `ChurnModel`.
+                If the file does not contain a `DemandModel`.
         """
         model = joblib.load(path)
         if not isinstance(model, cls):
-            raise TypeError(f"{path} is not a churn model")
+            raise TypeError(f"{path} is not a demand model")
         return model
 
 
@@ -84,21 +84,21 @@ def train(
     features: pl.DataFrame,
     labels: pl.Series,
     settings: ModelSettings,
-) -> ChurnModel:
-    """Fit a churn model and check it on held-out parents.
+) -> DemandModel:
+    """Fit a demand model and check it on held-out parents.
 
     Args:
         features (pl.DataFrame):
             One row per parent.
 
         labels (pl.Series):
-            Whether each parent churned.
+            Whether each family was demanding.
 
         settings (ModelSettings):
             Test share and minimum accepted ROC AUC.
 
     Returns:
-        ChurnModel:
+        DemandModel:
             The fitted model.
 
     Raises:
@@ -120,12 +120,12 @@ def train(
     pipeline.fit(x_train, y_train)
     scores = pipeline.predict_proba(x_test)[:, 1]
     auc = float(roc_auc_score(y_test, scores))
-    logger.info("Churn model ROC AUC: {:.3f}", auc)
+    logger.info("Demand model ROC AUC: {:.3f}", auc)
     if auc < settings.min_auc:
         raise ModelQualityError(
             f"ROC AUC {auc:.3f} is below {settings.min_auc}",
         )
-    return ChurnModel(
+    return DemandModel(
         pipeline=pipeline,
         auc=auc,
         reference=x_train,

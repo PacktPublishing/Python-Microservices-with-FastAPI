@@ -66,7 +66,7 @@ class Tables(BaseModel):
         self.complaints.validate()
         return self
 
-    def save(self, folder: Path) -> None:
+    def to_csv(self, folder: Path) -> None:
         """Write every table as a CSV file in `folder`.
 
         Args:
@@ -74,12 +74,12 @@ class Tables(BaseModel):
                 Destination folder, created when missing.
         """
         folder.mkdir(parents=True, exist_ok=True)
-        self._save(self.parents, folder, "parents")
-        self._save(self.reservations, folder, "reservations")
-        self._save(self.complaints, folder, "complaints")
+        self._to_csv(self.parents, folder, "parents")
+        self._to_csv(self.reservations, folder, "reservations")
+        self._to_csv(self.complaints, folder, "complaints")
 
     @staticmethod
-    def _save(
+    def _to_csv(
         table: pl.DataFrame,
         folder: Path,
         name: str,
@@ -101,7 +101,7 @@ class Tables(BaseModel):
         logger.debug("Saved {} rows to {}", len(table), path)
 
     @classmethod
-    def load(cls, folder: Path) -> ty.Self:
+    def from_csv(cls, folder: Path) -> ty.Self:
         """Read the tables written by `save`, with their declared types.
 
         Args:
@@ -113,19 +113,22 @@ class Tables(BaseModel):
                 The validated tables.
         """
         return cls(
-            parents=cls._load(folder / "parents.csv", Parent),
-            reservations=cls._load(
+            parents=cls._from_csv(
+                folder / "parents.csv",
+                Parent,
+            ),
+            reservations=cls._from_csv(
                 folder / "reservations.csv",
                 Reservation,
             ),
-            complaints=cls._load(
+            complaints=cls._from_csv(
                 folder / "complaints.csv",
                 Complaint,
             ),
         )
 
     @staticmethod
-    def _load[M: pt.Model](
+    def _from_csv[M: pt.Model](
         path: Path,
         model: type[M],
     ) -> pt.DataFrame[M]:

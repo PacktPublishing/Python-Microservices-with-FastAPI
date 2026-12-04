@@ -6,6 +6,8 @@ import polars as pl
 import pytest
 from fastapi.testclient import TestClient
 from nicegui.testing.general import nicegui_reset_globals
+from syrupy.assertion import SnapshotAssertion
+from syrupy.extensions.image import PNGImageSnapshotExtension
 
 from platform_analytics.api import (
     Portal,
@@ -25,7 +27,7 @@ from platform_analytics.features import (
     parent_features,
     training_set,
 )
-from platform_analytics.model import ChurnModel, train
+from platform_analytics.model import DemandModel, train
 from platform_analytics.simulation import simulate
 
 
@@ -79,7 +81,7 @@ def tables(settings: Settings) -> Tables:
 
 @pytest.fixture
 def horizon(settings: Settings) -> int:
-    """Days without reservations that count as churn."""
+    """Days after `as_of` in which ratings and complaints count."""
     return settings.model.horizon_days
 
 
@@ -88,7 +90,7 @@ def labelled(
     tables: Tables,
     horizon: int,
 ) -> tuple[pl.DataFrame, pl.Series]:
-    """Features and churn labels of the simulated platform."""
+    """Features and demanding labels of the simulated platform."""
     return training_set(tables, horizon)
 
 
@@ -96,8 +98,8 @@ def labelled(
 def model(
     labelled: tuple[pl.DataFrame, pl.Series],
     settings: Settings,
-) -> ChurnModel:
-    """A churn model trained on the simulated platform."""
+) -> DemandModel:
+    """A demand model trained on the simulated platform."""
     features, labels = labelled
     return train(features, labels, settings.model)
 
@@ -111,11 +113,11 @@ def current(tables: Tables) -> pl.DataFrame:
 @pytest.fixture
 def saved(
     tables: Tables,
-    model: ChurnModel,
+    model: DemandModel,
     settings: Settings,
 ) -> Settings:
     """Settings whose data folder and model file exist."""
-    tables.save(settings.data.folder)
+    tables.to_csv(settings.data.folder)
     model.save(settings.model.path)
     return settings
 
@@ -128,14 +130,14 @@ def portal(saved: Settings) -> Portal:
 
 @pytest.fixture
 def more() -> int:
-    """A larger number of at-risk parents, picked on the slider."""
+    """A larger number of demanding families, picked on the slider."""
     return 5
 
 
 @pytest.fixture
 def page() -> str:
     """The content of the built frontend's page."""
-    return "<h1>Parents at risk</h1>"
+    return "<h1>Demanding families</h1>"
 
 
 @pytest.fixture
@@ -167,6 +169,14 @@ def run_server() -> Iterator[MagicMock]:
 
 
 @pytest.fixture
+def png_snapshot(
+    snapshot: SnapshotAssertion,
+) -> SnapshotAssertion:
+    """A snapshot that stores and compares PNG images."""
+    return snapshot.use_extension(PNGImageSnapshotExtension)
+
+
+@pytest.fixture
 def png_signature() -> bytes:
     """The first bytes of every PNG file."""
     return b"\x89PNG"
@@ -174,7 +184,7 @@ def png_signature() -> bytes:
 
 @pytest.fixture
 def limit() -> int:
-    """Number of at-risk parents to request."""
+    """Number of demanding families to request."""
     return 3
 
 

@@ -40,19 +40,19 @@ class DataSettings(BaseSettings):
 
 
 class ModelSettings(BaseSettings):
-    """Where the churn model lives and how it is trained."""
+    """Where the demand model lives and how it is trained."""
 
     model_config = SettingsConfigDict(
         env_prefix=ENV_PREFIX + "MODEL_",
         **COMMON_CONFIG,
     )
     path: Path = Field(
-        Path("models/churn.joblib"),
-        description="File holding the churn model.",
+        Path("models/demand.joblib"),
+        description="File holding the demand model.",
     )
     horizon_days: int = Field(
         30,
-        description="Days without booking that mean churn.",
+        description="Days in which low ratings count.",
         gt=0,
     )
     test_size: float = Field(
@@ -100,9 +100,9 @@ class ServerSettings(BaseSettings):
         ge=1,
         le=65535,
     )
-    at_risk: int = Field(
+    demanding: int = Field(
         10,
-        description="At-risk parents the dashboard shows first.",
+        description="Demanding families shown first.",
         ge=1,
         le=100,
     )

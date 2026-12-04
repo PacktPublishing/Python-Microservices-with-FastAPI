@@ -8,47 +8,47 @@ from polars.testing import assert_frame_equal
 
 from platform_analytics.config import Settings
 from platform_analytics.model import (
-    ChurnModel,
+    DemandModel,
     ModelQualityError,
     train,
 )
 
 
 def test_model_ranks_better_than_chance(
-    model: ChurnModel,
+    model: DemandModel,
     settings: Settings,
 ) -> None:
     """The held-out ROC AUC reaches the configured minimum."""
     assert model.auc >= settings.model.min_auc, (
-        "the model should separate churners from loyal parents"
+        "the model should separate demanding families from the rest"
     )
 
 
-def test_risk_is_a_probability(
-    model: ChurnModel,
+def test_score_is_a_probability(
+    model: DemandModel,
     current: pl.DataFrame,
 ) -> None:
-    """Every risk is between 0 and 1, one per active parent."""
-    risk = model.risk(current)
-    assert risk["parent_id"].equals(current["parent_id"]), (
-        "one risk per parent"
+    """Every score is between 0 and 1, one per active parent."""
+    scores = model.score(current)
+    assert scores["parent_id"].equals(current["parent_id"]), (
+        "one score per parent"
     )
-    assert risk["risk"].is_between(0, 1).all(), (
-        "risks should be probabilities"
+    assert scores["score"].is_between(0, 1).all(), (
+        "scores should be probabilities"
     )
 
 
 def test_model_round_trip(
-    model: ChurnModel,
+    model: DemandModel,
     current: pl.DataFrame,
     tmp_path: Path,
 ) -> None:
-    """A saved and reloaded model gives the same risks."""
+    """A saved and reloaded model gives the same scores."""
     path = tmp_path / "nested" / "model.joblib"
     model.save(path)
     assert_frame_equal(
-        ChurnModel.load(path).risk(current),
-        model.risk(current),
+        DemandModel.load(path).score(current),
+        model.score(current),
     )
 
 
@@ -57,7 +57,7 @@ def test_load_rejects_other_objects(tmp_path: Path) -> None:
     path = tmp_path / "other.joblib"
     joblib.dump([], path)
     with pytest.raises(TypeError):
-        ChurnModel.load(path)
+        DemandModel.load(path)
 
 
 def test_train_refuses_a_useless_model(

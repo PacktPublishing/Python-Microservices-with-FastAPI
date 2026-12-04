@@ -33,7 +33,7 @@ def test_train_refuses_bad_data(
             ),
         },
     )
-    broken.save(env.data.folder)
+    broken.to_csv(env.data.folder)
     with pytest.raises(SystemExit):
         main(["train"])
     assert not env.model.path.exists(), "no model should be saved"

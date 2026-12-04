@@ -31,5 +31,9 @@ def weekly_chart(weekly: pl.DataFrame) -> bytes:
     revenue.set_ylabel("Revenue (EUR)")
     figure.suptitle("Weekly activity")
     buffer = BytesIO()
-    figure.savefig(buffer, format="png")
+    figure.savefig(
+        buffer,
+        format="png",
+        metadata={"Software": None},
+    )
     return buffer.getvalue()

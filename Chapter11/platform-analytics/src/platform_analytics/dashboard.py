@@ -9,30 +9,36 @@ from .charts import weekly_chart
 from .config import ServerSettings
 
 
-def show(portal: Portal, at_risk: int) -> None:
+def show(portal: Portal, demanding: int) -> None:
     """Draw the dashboard of the support team.
 
     Args:
         portal (Portal):
             The precomputed answers to display.
 
-        at_risk (int):
-            How many at-risk parents to list at first.
+        demanding (int):
+            How many demanding families to list at first.
     """
     chart = b64encode(weekly_chart(portal.weekly)).decode()
-    risk = portal.risk.with_columns(pl.col("risk").round(4))
+    scores = portal.scores.with_columns(pl.col("score").round(4))
     ui.label("Platform analytics").classes("text-2xl")
-    ui.image(f"data:image/png;base64,{chart}").classes("w-full")
-    ui.table.from_polars(portal.slots).mark("slots")
-    table = ui.table.from_polars(risk.head(at_risk)).mark("risk")
-    ui.slider(
-        min=1,
-        max=100,
-        value=at_risk,
-        on_change=lambda e: table.update_from_polars(
-            risk.head(int(e.value)),
-        ),
-    )
+    source = f"data:image/png;base64,{chart}"
+    ui.image(source).classes("w-[640px]")
+    with ui.row():
+        slots = ui.table.from_polars(portal.slots)
+        slots.props("dense").mark("slots")
+        with ui.column():
+            top = scores.head(demanding)
+            table = ui.table.from_polars(top)
+            table.props("dense").mark("scores")
+            ui.slider(
+                min=1,
+                max=100,
+                value=demanding,
+                on_change=lambda e: table.update_from_polars(
+                    scores.head(int(e.value)),
+                ),
+            )
 
 
 def mount_dashboard(
@@ -46,11 +52,11 @@ def mount_dashboard(
             The analytics API, whose state holds the portal.
 
         settings (ServerSettings):
-            How many at-risk parents to list at first.
+            How many demanding families to list at first.
     """
     ui.run_with(
         app,
-        root=lambda: show(app.state.portal, settings.at_risk),
+        root=lambda: show(app.state.portal, settings.demanding),
         mount_path="/dashboard",
         title="Platform analytics",
         show_welcome_message=False,

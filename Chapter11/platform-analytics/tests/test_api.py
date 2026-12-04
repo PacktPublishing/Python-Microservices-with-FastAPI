@@ -36,40 +36,38 @@ def test_weekly_chart(
     )
 
 
-def test_at_risk_is_sorted(
+def test_demanding_is_sorted(
     client: TestClient,
     limit: int,
 ) -> None:
-    """The at-risk endpoint returns `limit` parents, riskiest first."""
+    """The demanding endpoint returns `limit` parents, highest first."""
     parents = client.get(
-        "/parents/at-risk",
+        "/parents/demanding",
         params={"limit": limit},
     ).json()
-    risks = [parent["risk"] for parent in parents]
-    assert len(risks) == limit, "the limit should be respected"
-    assert risks == sorted(risks, reverse=True), (
-        "parents should be sorted by decreasing risk"
+    scores = [parent["score"] for parent in parents]
+    assert len(scores) == limit, "the limit should be respected"
+    assert scores == sorted(scores, reverse=True), (
+        "parents should be sorted by decreasing score"
     )
 
 
-def test_risk_of_one_parent(client: TestClient) -> None:
-    """The risk of the riskiest parent matches the at-risk list."""
-    riskiest = client.get(
-        "/parents/at-risk",
+def test_score_of_one_parent(client: TestClient) -> None:
+    """The score of the top parent matches the demanding list."""
+    top = client.get(
+        "/parents/demanding",
         params={"limit": 1},
     ).json()[0]
-    response = client.get(
-        f"/parents/{riskiest['parent_id']}/risk",
-    )
-    assert response.json() == riskiest, "both routes should agree"
+    response = client.get(f"/parents/{top['parent_id']}/score")
+    assert response.json() == top, "both routes should agree"
 
 
-def test_risk_of_unknown_parent(
+def test_score_of_unknown_parent(
     client: TestClient,
     unknown_parent: int,
 ) -> None:
     """An unknown or inactive parent returns 404."""
-    response = client.get(f"/parents/{unknown_parent}/risk")
+    response = client.get(f"/parents/{unknown_parent}/score")
     assert response.status_code == 404, "the parent is not active"
 
 

@@ -23,16 +23,16 @@ class Simulate(Settings):
 
     def cli_cmd(self) -> None:
         """Write the simulated tables to the data folder."""
-        simulate(self.data).save(self.data.folder)
+        simulate(self.data).to_csv(self.data.folder)
 
 
 class Train(Settings):
-    """Train the churn model on the saved data."""
+    """Train the demand model on the saved data."""
 
     def cli_cmd(self) -> None:
         """Refuse bad data, then train, check and save the model."""
         try:
-            tables = Tables.load(self.data.folder)
+            tables = Tables.from_csv(self.data.folder)
         except (
             ValidationError,
             pl.exceptions.PolarsError,

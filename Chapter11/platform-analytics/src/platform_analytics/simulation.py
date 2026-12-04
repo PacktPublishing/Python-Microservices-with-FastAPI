@@ -15,7 +15,7 @@ from .data import (
     Tables,
 )
 
-CITIES = ["Rome", "Milan", "Naples", "Turin"]
+CITIES = ["Amsterdam", "Berlin", "London", "Rome"]
 END = np.datetime64(date(2026, 10, 31), "D")
 BASE_PRICE = {"morning": 30.0, "afternoon": 35.0, "night": 45.0}
 MONDAY = np.datetime64("2024-01-01", "D")

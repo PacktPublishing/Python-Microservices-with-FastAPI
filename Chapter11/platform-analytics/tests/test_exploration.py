@@ -30,8 +30,8 @@ def test_tables_round_trip(
     tmp_path: Path,
 ) -> None:
     """Saving and loading the tables keeps every value and dtype."""
-    tables.save(tmp_path)
-    loaded = Tables.load(tmp_path)
+    tables.to_csv(tmp_path)
+    loaded = Tables.from_csv(tmp_path)
     for table, again in (
         (tables.parents, loaded.parents),
         (tables.reservations, loaded.reservations),
